@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Search, X } from "lucide-react";
 import { BarList } from "@/components/bar-list";
 import { MetricToggle } from "@/components/metric-toggle";
 import { SectionHeader } from "@/components/section-header";
@@ -54,6 +54,9 @@ export function OverviewView({ data, onOpenDegree }: OverviewViewProps) {
     key: "graduates",
     direction: "desc",
   });
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const isFiltering = query.trim().length > 0 || sectorFilter !== "all" || levelFilter !== "all";
 
   const { amk, university } = data.sectors;
 
@@ -170,7 +173,7 @@ export function OverviewView({ data, onOpenDegree }: OverviewViewProps) {
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
-          label="Valmistuneita 2023"
+          label={`Valmistuneita ${data.meta.graduationYear}`}
           value={fmtInt(summary.graduates)}
           hint={`${fmtInt(amk.all.graduates)} AMK · ${fmtInt(university.all.graduates)} yliopisto`}
         />
@@ -338,105 +341,146 @@ export function OverviewView({ data, onOpenDegree }: OverviewViewProps) {
             title="Tutkintohaku"
             description={`${data.meta.degreeCount} tutkintoa. Valitse rivi avataksesi saman tutkinnon oppilaitosvertailun.`}
             action={
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
+              <div className="flex flex-wrap items-center gap-2 scroll-mt-28">
+                <div className="relative w-full sm:w-auto">
                   <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
                   <Input
+                    ref={searchInputRef}
+                    type="search"
+                    inputMode="search"
+                    enterKeyHint="search"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.currentTarget.blur();
+                    }}
                     placeholder="Hae tutkintoa…"
-                    className="h-8 w-full pl-8 sm:w-[230px]"
+                    className={cn("h-10 w-full pl-8 sm:w-[230px] md:h-8", query && "pr-8")}
                   />
+                  {query ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuery("");
+                        searchInputRef.current?.focus();
+                      }}
+                      aria-label="Tyhjennä haku"
+                      className="absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  ) : null}
                 </div>
-                <Select
-                  value={sectorFilter}
-                  onValueChange={(value) => setSectorFilter(value as "all" | Sector)}
-                >
-                  <SelectTrigger size="sm" className="w-[168px]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Kaikki sektorit</SelectItem>
-                    <SelectItem value="university">Yliopisto</SelectItem>
-                    <SelectItem value="amk">Ammattikorkeakoulu</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Select
-                  value={levelFilter}
-                  onValueChange={(value) => setLevelFilter(value as "all" | Level)}
-                >
-                  <SelectTrigger size="sm" className="w-[128px]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Kaikki tasot</SelectItem>
-                    <SelectItem value="lower">Alempi</SelectItem>
-                    <SelectItem value="upper">Ylempi</SelectItem>
-                  </SelectContent>
-                </Select>
+                <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+                  <Select
+                    value={sectorFilter}
+                    onValueChange={(value) => setSectorFilter(value as "all" | Sector)}
+                  >
+                    <SelectTrigger size="sm" className="h-10! w-full sm:w-[168px] md:h-8!">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Kaikki sektorit</SelectItem>
+                      <SelectItem value="university">Yliopisto</SelectItem>
+                      <SelectItem value="amk">Ammattikorkeakoulu</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={levelFilter}
+                    onValueChange={(value) => setLevelFilter(value as "all" | Level)}
+                  >
+                    <SelectTrigger size="sm" className="h-10! w-full sm:w-[128px] md:h-8!">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Kaikki tasot</SelectItem>
+                      <SelectItem value="lower">Alempi</SelectItem>
+                      <SelectItem value="upper">Ylempi</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             }
           />
         </CardHeader>
         <CardContent>
-          <div className="max-h-[540px] overflow-auto rounded-lg ring-1 ring-border/70">
-            <Table>
-              <TableHeader className="sticky top-0 z-10 bg-card">
-                <TableRow>
-                  {(
-                    [
-                      ["name", "Tutkinto"],
-                      ["field", "Ala"],
-                      ["graduates", "Valmistuneet"],
-                      ["unemploymentRate", "Työttömyys"],
-                      ["medianIncome", "Mediaanitulo"],
-                      ["schools", "Oppilaitoksia"],
-                    ] as [SortKey, string][]
-                  ).map(([key, label]) => (
-                    <TableHead
-                      key={key}
+          <Table
+            containerClassName={cn(
+              "max-h-[540px] overflow-auto rounded-lg ring-1 ring-border/70",
+              isFiltering && "min-h-[320px]",
+            )}
+          >
+            <TableHeader className="sticky top-0 z-10 bg-card">
+              <TableRow>
+                {(
+                  [
+                    ["name", "Tutkinto", "Tutkinto"],
+                    ["field", "Ala", "Ala"],
+                    ["graduates", "Valmistuneet", "Valmistuneet"],
+                    ["unemploymentRate", "Työttömyys", "Tyött."],
+                    ["medianIncome", "Mediaanitulo", "Tulo"],
+                    ["schools", "Oppilaitoksia", "Oppilaitoksia"],
+                  ] as [SortKey, string, string][]
+                ).map(([key, label, shortLabel]) => (
+                  <TableHead
+                    key={key}
+                    className={cn(
+                      "px-1.5 whitespace-nowrap sm:px-2",
+                      (key === "field" || key === "schools") && "hidden lg:table-cell",
+                      key === "graduates" && "hidden sm:table-cell",
+                      key !== "name" && key !== "field" && "text-right",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleSort(key)}
                       className={cn(
-                        "whitespace-nowrap",
-                        (key === "field" || key === "schools") && "hidden md:table-cell",
-                        key === "graduates" && "hidden sm:table-cell",
-                        key !== "name" && key !== "field" && "text-right",
+                        "inline-flex items-center gap-1 transition-colors hover:text-foreground",
+                        sort.key === key ? "text-foreground" : "text-muted-foreground",
                       )}
                     >
-                      <button
-                        type="button"
-                        onClick={() => toggleSort(key)}
-                        className={cn(
-                          "inline-flex items-center gap-1 transition-colors hover:text-foreground",
-                          sort.key === key ? "text-foreground" : "text-muted-foreground",
-                        )}
-                      >
-                        {label}
-                        {sort.key === key ? (
-                          sort.direction === "asc" ? (
-                            <ArrowUp className="size-3" />
-                          ) : (
-                            <ArrowDown className="size-3" />
-                          )
+                      <span className="hidden sm:inline">{label}</span>
+                      <span className="sm:hidden">{shortLabel}</span>
+                      {sort.key === key ? (
+                        sort.direction === "asc" ? (
+                          <ArrowUp className="size-3" />
                         ) : (
-                          <ArrowUpDown className="size-3 opacity-40" />
-                        )}
-                      </button>
-                    </TableHead>
-                  ))}
+                          <ArrowDown className="size-3" />
+                        )
+                      ) : (
+                        <ArrowUpDown className="size-3 opacity-40" />
+                      )}
+                    </button>
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredDegrees.length === 0 ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
+                    Ei hakua vastaavia tutkintoja.
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredDegrees.map((degree) => (
+              ) : (
+                filteredDegrees.map((degree) => (
                   <TableRow
                     key={degree.id}
                     onClick={() => onOpenDegree(degree.id)}
                     className="cursor-pointer"
                   >
-                    <TableCell>
+                    <TableCell className="px-1.5 sm:px-2">
                       <button
                         type="button"
-                        onClick={() => onOpenDegree(degree.id)}
-                        className="block max-w-[200px] text-left font-medium whitespace-normal break-words transition-colors hover:text-capital sm:max-w-[280px] sm:truncate"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onOpenDegree(degree.id);
+                        }}
+                        className="block max-w-[155px] text-left text-xs font-medium whitespace-normal break-words transition-colors hover:text-capital sm:max-w-[190px] sm:truncate sm:text-sm md:max-w-[250px] lg:max-w-[280px]"
                       >
                         {degree.name}
                       </button>
@@ -444,52 +488,41 @@ export function OverviewView({ data, onOpenDegree }: OverviewViewProps) {
                         {SECTOR_SHORT[degree.sector]} · {LEVEL_SHORT[degree.level]}
                       </span>
                     </TableCell>
-                    <TableCell className="hidden max-w-[190px] truncate text-muted-foreground md:table-cell">
+                    <TableCell className="hidden max-w-[190px] truncate text-muted-foreground lg:table-cell">
                       {degree.field}
                     </TableCell>
                     <TableCell className="hidden text-right tabular-nums sm:table-cell">
                       {fmtInt(degree.national.graduates)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell className="px-1.5 text-right text-xs tabular-nums sm:px-2 sm:text-sm">
                       {fmtPct(degree.national.unemploymentRate)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell className="px-1.5 text-right text-xs tabular-nums sm:px-2 sm:text-sm">
                       {fmtEur(degree.national.medianIncome)}
                     </TableCell>
-                    <TableCell className="hidden text-right tabular-nums md:table-cell">
+                    <TableCell className="hidden text-right tabular-nums lg:table-cell">
                       {degree.schools.length}
                     </TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                ))
+              )}
+            </TableBody>
+          </Table>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted-foreground">
+            <span>
+              Näytetään {fmtInt(filteredDegrees.length)} / {fmtInt(data.degrees.length)} tutkintoa
+            </span>
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <Badge variant="outline">
+                {SECTOR_LABELS.university}: {fmtInt(university.all.graduates)}
+              </Badge>
+              <Badge variant="outline">
+                {SECTOR_LABELS.amk}: {fmtInt(amk.all.graduates)}
+              </Badge>
+            </span>
           </div>
-          {filteredDegrees.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              Ei hakua vastaavia tutkintoja.
-            </p>
-          ) : (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted-foreground">
-              <span>
-                Näytetään {fmtInt(filteredDegrees.length)} / {fmtInt(data.degrees.length)} tutkintoa
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <Badge variant="outline">
-                  {SECTOR_LABELS.university}: {fmtInt(university.all.graduates)}
-                </Badge>
-                <Badge variant="outline">
-                  {SECTOR_LABELS.amk}: {fmtInt(amk.all.graduates)}
-                </Badge>
-              </span>
-            </div>
-          )}
         </CardContent>
       </Card>
-
-      <p className="pb-2 text-[11px] text-muted-foreground">
-        {summary.schools} oppilaitosta · {data.meta.source} · valmistumisvuosi{" "}
-        {data.meta.graduationYear} · tulot {data.meta.incomeYear}
-      </p>
     </div>
   );
 }

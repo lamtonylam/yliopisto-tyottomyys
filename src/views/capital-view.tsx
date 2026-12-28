@@ -23,7 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { groupByCity, poolBySchool, type SchoolRow } from "@/lib/derive";
-import { fmtEur, fmtInt, fmtPct, fmtPp, fmtSignedEur } from "@/lib/format";
+import { fmtDecimal, fmtEur, fmtInt, fmtPct, fmtPp, fmtSignedEur } from "@/lib/format";
 import { DEGREE_CLUSTERS } from "@/lib/labels";
 import { niceDomain, percentage, poolRows, type Pooled } from "@/lib/stats";
 import { cn } from "@/lib/utils";
@@ -154,8 +154,14 @@ export function CapitalView({ data, onOpenDegree }: CapitalViewProps) {
   }, [grouping, rows]);
 
   const capital = groups.find((group) => group.key === "capital");
+  const capitalValue = capital ? pooledValue(capital.pooled, metric) : null;
   const overall = useMemo(() => poolRows(rows), [rows]);
   const overallValue = pooledValue(overall, metric);
+
+  const allSelected =
+    poolDegrees.length > 0 &&
+    selected.length === poolDegrees.length &&
+    poolDegrees.every((degree) => selected.includes(degree.id));
 
   const comparisons = groups
     .filter((group) => group.key !== "capital")
@@ -280,7 +286,7 @@ export function CapitalView({ data, onOpenDegree }: CapitalViewProps) {
                 })}
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant={allSelected ? "secondary" : "outline"}
                   onClick={() => setSelected(poolDegrees.map((degree) => degree.id))}
                 >
                   Kaikki
@@ -468,8 +474,10 @@ export function CapitalView({ data, onOpenDegree }: CapitalViewProps) {
                       </span>
 
                     </div>
-                  ) : (
+                  ) : group.key === "capital" ? (
                     <p className="mt-3 text-[11px] text-muted-foreground">Vertailukohta</p>
+                  ) : (
+                    <p className="mt-3 text-[11px] text-muted-foreground">Ei PKS-vertailukohtaa</p>
                   )}
                 </div>
               );
@@ -501,52 +509,58 @@ export function CapitalView({ data, onOpenDegree }: CapitalViewProps) {
               />
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
-              {capital ? (
+              {capital && capitalValue != null ? (
                 <>
                   <p className="leading-relaxed">
                     Pääkaupunkiseudun yhdistetty {METRIC_LABEL[metric]} on{" "}
                     <span className="font-semibold tabular-nums">
-                      {formatMetric(metric, pooledValue(capital.pooled, metric))}
+                      {formatMetric(metric, capitalValue)}
                     </span>
                     . Vertailu muuhun Suomeen:
                   </p>
-                  <ul className="space-y-2">
-                    {comparisons.map((comparison) => {
-                      const difference = comparison.diff;
-                      const better =
-                        metric === "unemployment" ? difference < 0 : difference > 0;
+                  {comparisons.length > 0 ? (
+                    <ul className="space-y-2">
+                      {comparisons.map((comparison) => {
+                        const difference = comparison.diff;
+                        const better =
+                          metric === "unemployment" ? difference < 0 : difference > 0;
 
-                      return (
-                        <li
-                          key={comparison.group.key}
-                          className="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-muted/40 px-3 py-2"
-                        >
-                          <span
-                            className="size-2 self-center rounded-full"
-                            style={{ background: comparison.group.color }}
-                            aria-hidden
-                          />
-                          <span className="font-medium">{comparison.group.label}</span>
-                          <span className="tabular-nums">
-                            {formatMetric(metric, comparison.groupValue)}
-                          </span>
-                          <span className="text-xs text-muted-foreground">ero PKS:ään</span>
-                          <span
-                            className={cn(
-                              "font-semibold tabular-nums",
-                              better ? "text-positive" : "text-negative",
-                            )}
+                        return (
+                          <li
+                            key={comparison.group.key}
+                            className="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-muted/40 px-3 py-2"
                           >
-                            {metric === "income" ? fmtSignedEur(difference) : fmtPp(difference)}
-                          </span>
-
-                        </li>
-                      );
-                    })}
-                  </ul>
+                            <span
+                              className="size-2 self-center rounded-full"
+                              style={{ background: comparison.group.color }}
+                              aria-hidden
+                            />
+                            <span className="font-medium">{comparison.group.label}</span>
+                            <span className="tabular-nums">
+                              {formatMetric(metric, comparison.groupValue)}
+                            </span>
+                            <span className="text-xs text-muted-foreground">ero PKS:ään</span>
+                            <span
+                              className={cn(
+                                "font-semibold tabular-nums",
+                                better ? "text-positive" : "text-negative",
+                              )}
+                            >
+                              {metric === "income" ? fmtSignedEur(difference) : fmtPp(difference)}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      Valituissa tutkinnoissa ei ole pääkaupunkiseudun ulkopuolisia oppilaitoksia
+                      valitulla vähimmäisotoksella.
+                    </p>
+                  )}
                   <p className="text-xs leading-relaxed text-muted-foreground">
                     {metric === "income"
-                      ? "Mediaanitulot kuvaavat jakauman keskikohtaa, ei keskituloa. Yksittäiset suurituloiset eivät nosta lukua."
+                      ? `Tulot ovat vuodelta ${data.meta.incomeYear} ja kuvaavat mediaanituloa, ei keskituloa — yksittäiset suurituloiset eivät nosta lukua.`
                       : "Luvut ovat kuvailevia: pienten otosten erot voivat johtua sattumasta, eikä erojen syistä voi päätellä tämän aineiston perusteella."}
                   </p>
                   {comparisons.length > 1 ? (
@@ -557,13 +571,12 @@ export function CapitalView({ data, onOpenDegree }: CapitalViewProps) {
                     </p>
                   ) : null}
                 </>
-              ) : null}
-              {metric === "income" ? (
+              ) : (
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Tulot ovat vuodelta {data.meta.incomeYear} ja kuvaavat mediaanituloa, joten
-                  yksittäiset suurituloiset eivät nosta lukua.
+                  Valituissa tutkinnoissa ei ole pääkaupunkiseudun oppilaitoksia valitulla
+                  vähimmäisotoksella, joten aluevertailua PKS:ään ei voida laskea.
                 </p>
-              ) : null}
+              )}
             </CardContent>
           </Card>
 
@@ -583,7 +596,11 @@ export function CapitalView({ data, onOpenDegree }: CapitalViewProps) {
                 groups={forestGroups}
                 domain={domain}
                 format={(value) => formatMetric(metric, value)}
-                axisFormat={metric === "income" ? (value) => `${Math.round(value / 1000)} t€` : (value) => `${value} %`}
+                axisFormat={
+                  metric === "income"
+                    ? (value) => `${fmtDecimal(value / 1000, value % 1000 === 0 ? 0 : 1)} t€`
+                    : (value) => `${Number.isInteger(value) ? fmtInt(value) : fmtDecimal(value, 1)} %`
+                }
                 reference={overallValue ?? undefined}
                 ariaLabel={`${METRIC_LABEL[metric]} oppilaitoksittain pääkaupunkiseudulla ja muualla Suomessa`}
               />
@@ -665,11 +682,11 @@ export function CapitalView({ data, onOpenDegree }: CapitalViewProps) {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Tutkinto</TableHead>
-                      <TableHead className="hidden text-right sm:table-cell">PKS n</TableHead>
+                      <TableHead className="hidden text-right md:table-cell">PKS n</TableHead>
                       <TableHead className="text-right whitespace-nowrap">
                         PKS {METRIC_SHORT[metric]}
                       </TableHead>
-                      <TableHead className="hidden text-right sm:table-cell">Muu n</TableHead>
+                      <TableHead className="hidden text-right md:table-cell">Muu n</TableHead>
                       <TableHead className="text-right whitespace-nowrap">
                         Muu {METRIC_SHORT[metric]}
                       </TableHead>
@@ -683,7 +700,7 @@ export function CapitalView({ data, onOpenDegree }: CapitalViewProps) {
                           <button
                             type="button"
                             onClick={() => onOpenDegree(item.degree.id)}
-                            className="block max-w-[200px] text-left font-medium whitespace-normal break-words transition-colors hover:text-capital sm:max-w-[300px] sm:truncate"
+                            className="block max-w-[180px] truncate text-left font-medium transition-colors hover:text-capital md:max-w-[220px] lg:max-w-[300px]"
                           >
                             {item.degree.name}
                           </button>
@@ -691,13 +708,13 @@ export function CapitalView({ data, onOpenDegree }: CapitalViewProps) {
                             {item.degree.schools.length} oppilaitosta
                           </span>
                         </TableCell>
-                        <TableCell className="hidden text-right tabular-nums sm:table-cell">
+                        <TableCell className="hidden text-right tabular-nums md:table-cell">
                           {fmtInt(pooledSample(item.capital, metric))}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {formatMetric(metric, item.capitalValue)}
                         </TableCell>
-                        <TableCell className="hidden text-right tabular-nums sm:table-cell">
+                        <TableCell className="hidden text-right tabular-nums md:table-cell">
                           {fmtInt(pooledSample(item.other, metric))}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
@@ -783,8 +800,8 @@ export function CapitalView({ data, onOpenDegree }: CapitalViewProps) {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Kaupunki</TableHead>
-                      <TableHead className="hidden text-right sm:table-cell">Oppilaitoksia</TableHead>
-                      <TableHead className="hidden text-right sm:table-cell">n</TableHead>
+                      <TableHead className="hidden text-right md:table-cell">Oppilaitoksia</TableHead>
+                      <TableHead className="hidden text-right md:table-cell">n</TableHead>
                       <TableHead className="text-right">Työttömyys</TableHead>
                       <TableHead className="text-right">Mediaanitulo</TableHead>
                     </TableRow>
@@ -799,14 +816,14 @@ export function CapitalView({ data, onOpenDegree }: CapitalViewProps) {
                             ) : null}
                             {city.city}
                           </span>
-                          <span className="mt-0.5 block max-w-[240px] text-[11px] whitespace-normal break-words text-muted-foreground sm:max-w-[340px] sm:truncate">
+                          <span className="mt-0.5 block max-w-[220px] truncate text-[11px] text-muted-foreground md:max-w-[260px] lg:max-w-[340px]">
                             {city.schools.join(", ")}
                           </span>
                         </TableCell>
-                        <TableCell className="hidden text-right tabular-nums sm:table-cell">
+                        <TableCell className="hidden text-right tabular-nums md:table-cell">
                           {city.schools.length}
                         </TableCell>
-                        <TableCell className="hidden text-right tabular-nums sm:table-cell">
+                        <TableCell className="hidden text-right tabular-nums md:table-cell">
                           {fmtInt(city.labourForce)}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">

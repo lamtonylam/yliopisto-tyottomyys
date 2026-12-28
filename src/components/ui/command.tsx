@@ -15,7 +15,7 @@ import {
   InputGroup,
   InputGroupAddon,
 } from "@/components/ui/input-group"
-import { SearchIcon, CheckIcon } from "lucide-react"
+import { SearchIcon, CheckIcon, XIcon } from "lucide-react"
 
 function Command({
   className,
@@ -67,15 +67,32 @@ function CommandDialog({
 
 function CommandInput({
   className,
+  autoComplete = "off",
+  autoCorrect = "off",
+  autoCapitalize = "none",
+  spellCheck = false,
+  enterKeyHint = "search",
+  inputMode = "search",
+  showClear = false,
+  onClear,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+}: React.ComponentProps<typeof CommandPrimitive.Input> & {
+  showClear?: boolean
+  onClear?: () => void
+}) {
   return (
     <div data-slot="command-input-wrapper" className="p-1 pb-0">
-      <InputGroup className="h-8! rounded-lg! border-input/30 bg-input/30 shadow-none! *:data-[slot=input-group-addon]:pl-2!">
+      <InputGroup className="h-10! rounded-lg! border-input/30 bg-input/30 shadow-none! focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 md:h-8! *:data-[slot=input-group-addon]:pl-2!">
         <CommandPrimitive.Input
           data-slot="command-input"
+          autoComplete={autoComplete}
+          autoCorrect={autoCorrect}
+          autoCapitalize={autoCapitalize}
+          spellCheck={spellCheck}
+          enterKeyHint={enterKeyHint}
+          inputMode={inputMode}
           className={cn(
-            "w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
+            "w-full min-w-0 flex-1 pr-2 text-base outline-hidden disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
             className
           )}
           {...props}
@@ -83,6 +100,18 @@ function CommandInput({
         <InputGroupAddon>
           <SearchIcon className="size-4 shrink-0 opacity-50" />
         </InputGroupAddon>
+        {showClear && onClear ? (
+          <InputGroupAddon align="inline-end" className="pr-1.5">
+            <button
+              type="button"
+              onClick={onClear}
+              aria-label="Tyhjennä haku"
+              className="grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <XIcon className="size-3.5" />
+            </button>
+          </InputGroupAddon>
+        ) : null}
       </InputGroup>
     </div>
   )
@@ -96,7 +125,7 @@ function CommandList({
     <CommandPrimitive.List
       data-slot="command-list"
       className={cn(
-        "no-scrollbar max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none",
+        "no-scrollbar max-h-72 touch-pan-y scroll-py-1 overscroll-contain overflow-x-hidden overflow-y-auto outline-none",
         className
       )}
       {...props}
@@ -161,7 +190,7 @@ function CommandItem({
       {...props}
     >
       {children}
-      <CheckIcon className="ml-auto opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100" />
+      <CheckIcon className="ml-auto shrink-0 self-center opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100" />
     </CommandPrimitive.Item>
   )
 }

@@ -13,11 +13,11 @@ interface StatCardProps {
 export function StatCard({ label, value, hint, tone = "default", className }: StatCardProps) {
   return (
     <Card className={cn("gap-0 border-0 py-0 shadow-none ring-1 ring-border", className)}>
-      <CardContent className="px-5 py-4">
+      <CardContent className="px-3.5 py-3 sm:px-5 sm:py-4">
         <div className="flex items-center gap-2">
           <span
             className={cn(
-              "size-1.5 rounded-full bg-muted-foreground/30",
+              "size-1.5 shrink-0 rounded-full bg-muted-foreground/30",
               tone === "capital" && "bg-capital",
               tone === "other" && "bg-other",
             )}
@@ -26,7 +26,7 @@ export function StatCard({ label, value, hint, tone = "default", className }: St
             {label}
           </p>
         </div>
-        <p className="mt-2 text-2xl font-semibold tracking-tight break-words tabular-nums sm:text-3xl">{value}</p>
+        <p className="mt-2 text-xl font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-3xl">{value}</p>
         {hint ? (
           <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{hint}</p>
         ) : null}

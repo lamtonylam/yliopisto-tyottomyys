@@ -144,10 +144,22 @@
 }
 
 @layer base {
+  html {
+    scroll-padding-top: 6.5rem;
+  }
+  @media (min-width: 640px) {
+    html {
+      scroll-padding-top: 4.5rem;
+    }
+  }
   body {
     @apply antialiased;
   }
   code {
     @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em];
+  }
+  input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
   }
 }

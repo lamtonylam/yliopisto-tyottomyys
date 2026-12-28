@@ -1,3 +1,4 @@
+import { fmtInt } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export interface ForestPoint {
@@ -28,7 +29,7 @@ interface ForestPlotProps {
 
 const WIDTH = 860;
 const LABEL_WIDTH = 268;
-const VALUE_WIDTH = 92;
+const VALUE_WIDTH = 96;
 const RIGHT_PAD = 14;
 const AXIS_HEIGHT = 30;
 const ROW_HEIGHT = 30;
@@ -46,8 +47,8 @@ export function ForestPlot({
   className,
 }: ForestPlotProps) {
   const plotLeft = LABEL_WIDTH;
-  const plotWidth = WIDTH - LABEL_WIDTH - VALUE_WIDTH - RIGHT_PAD;
-  const valueX = plotLeft + plotWidth + 10;
+  const plotWidth = WIDTH - LABEL_WIDTH - VALUE_WIDTH - RIGHT_PAD - 8;
+  const valueX = plotLeft + plotWidth + 18;
 
   const groupHeight = (group: ForestGroup) =>
     GROUP_HEIGHT + group.points.length * ROW_HEIGHT + POOLED_HEIGHT + GROUP_GAP;
@@ -81,15 +82,22 @@ export function ForestPlot({
     <div className={cn("w-full", className)}>
       {/* Mobile: stacked rows, no horizontal scrolling */}
       <div className="space-y-6 md:hidden">
-        {reference != null ? (
-          <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            <span
-              className="inline-block h-3 border-l border-dashed border-foreground/45"
-              aria-hidden
-            />
-            Viite: {format(reference)}
-          </p>
-        ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+          {reference != null ? (
+            <p className="flex items-center gap-2">
+              <span
+                className="inline-block h-3 border-l border-dashed border-foreground/45"
+                aria-hidden
+              />
+              Viite: {format(reference)}
+            </p>
+          ) : (
+            <span />
+          )}
+          <span className="tabular-nums">
+            Asteikko: {axisFormat(domain[0])} – {axisFormat(domain[1])}
+          </span>
+        </div>
         {groups.map((group) => (
           <div key={group.id}>
             <div className="flex items-center gap-2">
@@ -119,7 +127,7 @@ export function ForestPlot({
                       {point.sublabel}
                     </p>
                   ) : null}
-                  <div className="relative mt-1.5 h-1.5 rounded-full bg-muted">
+                  <div className="relative mx-1.5 mt-1.5 h-1.5 rounded-full bg-muted">
                     {reference != null ? (
                       <span
                         className="absolute inset-y-[-3px] w-px border-l border-dashed border-foreground/45"
@@ -141,7 +149,7 @@ export function ForestPlot({
                 <span style={{ color: group.color }} aria-hidden>
                   ◆
                 </span>
-                <span className="truncate">Yhdistetty arvio · n = {group.pooled.n}</span>
+                <span className="truncate">Yhdistetty arvio · n = {fmtInt(group.pooled.n)}</span>
               </span>
               <span className="shrink-0 text-[13px] font-semibold tabular-nums">
                 {format(group.pooled.value)}
@@ -262,7 +270,7 @@ export function ForestPlot({
                 Yhdistetty arvio
               </text>
               <text x={0} y={pooledY + 14} className="fill-muted-foreground text-[9px]">
-                n = {group.pooled.n} henkilöä
+                n = {fmtInt(group.pooled.n)} henkilöä
               </text>
               <text
                 x={valueX}

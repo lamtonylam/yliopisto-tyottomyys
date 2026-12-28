@@ -45,7 +45,7 @@ export function BarList({
               <div className="flex items-baseline justify-between gap-3">
                 <span
                   className={cn(
-                    "truncate text-sm",
+                    "min-w-0 text-sm leading-snug break-words sm:truncate",
                     row.highlight ? "font-medium text-foreground" : "text-foreground/90",
                   )}
                   title={row.label}

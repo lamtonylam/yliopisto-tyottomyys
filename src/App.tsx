@@ -49,10 +49,15 @@ function readRoute(): ParsedRoute {
   const route = (ROUTES as readonly string[]).includes(routePart)
     ? (routePart as Route)
     : "yleiskuva";
-  return {
-    route,
-    degreeId: degreePart ? decodeURIComponent(degreePart) : undefined,
-  };
+  let degreeId: string | undefined;
+  if (degreePart) {
+    try {
+      degreeId = decodeURIComponent(degreePart);
+    } catch {
+      degreeId = undefined;
+    }
+  }
+  return { route, degreeId };
 }
 
 type LoadState =
@@ -93,12 +98,23 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    try {
-      localStorage.setItem("theme", dark ? "dark" : "light");
-    } catch {
-      /* ignore */
-    }
   }, [dark]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [routeState.route, routeState.degreeId]);
+
+  const toggleTheme = useCallback(() => {
+    setDark((value) => {
+      const next = !value;
+      try {
+        localStorage.setItem("theme", next ? "dark" : "light");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
 
   const navigate = useCallback((route: Route, degreeId?: string) => {
     const hash = `#/${route}${degreeId ? `/${encodeURIComponent(degreeId)}` : ""}`;
@@ -124,14 +140,14 @@ export default function App() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-3">
           <button
             type="button"
             onClick={() => navigate("yleiskuva")}
-            className="flex items-center gap-3 text-left"
+            className="flex items-center gap-2.5 text-left sm:gap-3"
           >
-            <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground">
-              <GraduationCap className="size-4.5" />
+            <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground sm:size-9">
+              <GraduationCap className="size-4 sm:size-4.5" />
             </span>
             <span>
               <span className="block text-sm leading-tight font-semibold tracking-tight">
@@ -143,40 +159,40 @@ export default function App() {
             </span>
           </button>
 
-          <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:flex-1">
-            <nav className="flex items-center gap-0.5 overflow-x-auto rounded-lg bg-muted p-0.5">
-              {NAV.map((item) => {
-                const Icon = item.icon;
-                const active = routeState.route === item.route;
-                return (
-                  <button
-                    key={item.route}
-                    type="button"
-                    onClick={() => navigate(item.route)}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors",
-                      active
-                        ? "bg-background text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <Icon className="size-3.5" />
-                    <span className="hidden sm:inline">{item.label}</span>
-                    <span className="sm:hidden">{item.shortLabel}</span>
-                  </button>
-                );
-              })}
-            </nav>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setDark((value) => !value)}
-              aria-label={dark ? "Vaihda vaaleaan teemaan" : "Vaihda tummaan teemaan"}
-            >
-              {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-            </Button>
-          </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={toggleTheme}
+            aria-label={dark ? "Vaihda vaaleaan teemaan" : "Vaihda tummaan teemaan"}
+            className="sm:order-last"
+          >
+            {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </Button>
+
+          <nav className="grid w-full grid-cols-3 gap-0.5 rounded-lg bg-muted p-0.5 sm:ml-auto sm:flex sm:w-auto sm:items-center">
+            {NAV.map((item) => {
+              const Icon = item.icon;
+              const active = routeState.route === item.route;
+              return (
+                <button
+                  key={item.route}
+                  type="button"
+                  onClick={() => navigate(item.route)}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:px-2.5",
+                    active
+                      ? "bg-background text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <Icon className="size-3.5 shrink-0" />
+                  <span className="hidden md:inline">{item.label}</span>
+                  <span className="md:hidden">{item.shortLabel}</span>
+                </button>
+              );
+            })}
+          </nav>
         </div>
       </header>
 
@@ -222,7 +238,7 @@ export default function App() {
                 <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted-foreground">
                   {routeState.route === "yleiskuva"
                     ? "Työttömyys ja mediaanitulot tutkinnoittain. Avaa tutkinto vertaillaksesi samaa tutkintoa eri oppilaitoksissa."
-                    : "Meta-analyysi ICT-alojen yliopistotutkinnoista: onko pääkaupunkiseudulla matalampi työttömyys kuin muualla Suomessa?"}
+                    : "Vertailu valituista korkeakoulututkinnoista: onko pääkaupunkiseudulla matalampi työttömyys tai korkeammat tulot kuin muualla Suomessa?"}
                 </p>
               </div>
             ) : null}

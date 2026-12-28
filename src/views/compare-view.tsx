@@ -178,9 +178,9 @@ export function CompareView({ data, degreeId, onSelectDegree, onOpenCapital }: C
               variant={shortcut.id === degree.id ? "secondary" : "outline"}
               size="sm"
               onClick={() => onSelectDegree(shortcut.id)}
-              className="max-w-[240px] truncate"
+              className="max-w-[240px]"
             >
-              {shortcut.name}
+              <span className="truncate">{shortcut.name}</span>
             </Button>
           ))}
         </div>
@@ -223,31 +223,44 @@ export function CompareView({ data, degreeId, onSelectDegree, onOpenCapital }: C
       </div>
 
       {insight ? (
-        <div className="rounded-xl bg-muted/40 px-4 py-3 text-sm ring-1 ring-border">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-medium">{INSIGHT_LABELS[metric].best}:</span>
-            <span>{insight.best.name}</span>
-            <span className="font-semibold tabular-nums">
-              {formatMetric(metric, insight.bestValue)}
-            </span>
-            <span className="text-muted-foreground">·</span>
-            <span className="font-medium">{INSIGHT_LABELS[metric].worst}:</span>
-            <span>{insight.worst.name}</span>
-            <span className="font-semibold tabular-nums">
-              {formatMetric(metric, insight.worstValue)}
-            </span>
-            <span className="text-muted-foreground">
-              · ero{" "}
-              {metric === "income"
-                ? fmtEur(Math.abs(insight.bestValue - insight.worstValue))
-                : `${fmtDecimal(Math.abs(insight.bestValue - insight.worstValue))} pp`}
-            </span>
+        rows.length === 1 ? (
+          <div className="rounded-xl bg-muted/40 px-4 py-3 text-sm ring-1 ring-border">
+            <p className="leading-relaxed">
+              Tässä rajauksessa on mukana vain yksi oppilaitos (
+              <span className="font-medium">{insight.best.name}</span>,{" "}
+              <span className="font-semibold tabular-nums">
+                {formatMetric(metric, insight.bestValue)}
+              </span>
+              ) — oppilaitosten keskinäinen vertailu edellyttää vähintään kahta oppilaitosta.
+            </p>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {insight.misses} oppilaitosta jää kansallisen keskiarvon (
-            {formatMetric(metric, insight.nationalValue)}) heikommalle puolelle.
-          </p>
-        </div>
+        ) : (
+          <div className="rounded-xl bg-muted/40 px-4 py-3 text-sm ring-1 ring-border">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-medium">{INSIGHT_LABELS[metric].best}:</span>
+              <span>{insight.best.name}</span>
+              <span className="font-semibold tabular-nums">
+                {formatMetric(metric, insight.bestValue)}
+              </span>
+              <span className="text-muted-foreground">·</span>
+              <span className="font-medium">{INSIGHT_LABELS[metric].worst}:</span>
+              <span>{insight.worst.name}</span>
+              <span className="font-semibold tabular-nums">
+                {formatMetric(metric, insight.worstValue)}
+              </span>
+              <span className="text-muted-foreground">
+                · ero{" "}
+                {metric === "income"
+                  ? fmtEur(Math.abs(insight.bestValue - insight.worstValue))
+                  : `${fmtDecimal(Math.abs(insight.bestValue - insight.worstValue))} pp`}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {insight.misses} oppilaitosta jää kansallisen keskiarvon (
+              {formatMetric(metric, insight.nationalValue)}) heikommalle puolelle.
+            </p>
+          </div>
+        )
       ) : null}
 
       <Card>
@@ -302,25 +315,80 @@ export function CompareView({ data, degreeId, onSelectDegree, onOpenCapital }: C
         </CardHeader>
         <CardContent>
           <ChartScope label="Tutkinto" items={[degree.name]} />
-          <div className="overflow-x-auto">
+          <div className="space-y-3 sm:hidden">
+            {rows.map((school) => {
+              const delta = school.unemploymentRate - national.unemploymentRate;
+              return (
+                <div
+                  key={school.name}
+                  className="rounded-lg px-3 py-2.5 ring-1 ring-border"
+                >
+                  <p className="text-sm leading-snug font-medium break-words">
+                    {school.name}
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <Building2 className="size-3 shrink-0" />
+                    {locationOf(school.name).city} · {fmtInt(school.graduates)} valmistunutta
+                  </p>
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    <div>
+                      <p className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+                        Työttömyys
+                      </p>
+                      <p className="text-sm font-semibold tabular-nums">
+                        {fmtPct(school.unemploymentRate)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+                        Mediaanitulo
+                      </p>
+                      <p className="text-sm font-semibold tabular-nums">
+                        {fmtEur(school.medianIncome)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+                        Ero ka:iin
+                      </p>
+                      <p
+                        className={cn(
+                          "text-sm font-semibold tabular-nums",
+                          delta > 0
+                            ? "text-negative"
+                            : delta < 0
+                              ? "text-positive"
+                              : "text-muted-foreground",
+                        )}
+                      >
+                        {fmtPp(delta)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="hidden overflow-x-auto sm:block">
             <Table>
               <TableHeader>
                 <TableRow>
                   {(
                     [
-                      ["name", "Oppilaitos"],
-                      ["graduates", "Valmistuneet"],
-                      ["residents", "Asuvat"],
-                      ["unemploymentRate", "Työttömyys"],
-                      ["medianIncome", "Mediaanitulo"],
-                      ["delta", "Ero keskiarvoon"],
-                    ] as [SortKey, string][]
-                  ).map(([key, label]) => (
+                      ["name", "Oppilaitos", "Oppilaitos"],
+                      ["graduates", "Valmistuneet", "Valmistuneet"],
+                      ["residents", "Asuvat", "Asuvat"],
+                      ["unemploymentRate", "Työttömyys", "Työttömyys"],
+                      ["medianIncome", "Mediaanitulo", "Mediaanitulo"],
+                      ["delta", "Ero keskiarvoon", "Ero"],
+                    ] as [SortKey, string, string][]
+                  ).map(([key, label, shortLabel]) => (
                     <TableHead
                       key={key}
                       className={cn(
                         "whitespace-nowrap",
-                        (key === "residents" || key === "graduates") && "hidden sm:table-cell",
+                        key === "graduates" && "hidden md:table-cell",
+                        key === "residents" && "hidden lg:table-cell",
                         key !== "name" && "text-right",
                       )}
                     >
@@ -332,7 +400,8 @@ export function CompareView({ data, degreeId, onSelectDegree, onOpenCapital }: C
                           sort.key === key ? "text-foreground" : "text-muted-foreground",
                         )}
                       >
-                        {label}
+                        <span className="hidden lg:inline">{label}</span>
+                        <span className="lg:hidden">{shortLabel}</span>
                         {sort.key === key ? (
                           sort.direction === "asc" ? (
                             <ArrowUp className="size-3" />
@@ -353,18 +422,18 @@ export function CompareView({ data, degreeId, onSelectDegree, onOpenCapital }: C
                   return (
                     <TableRow key={school.name}>
                       <TableCell>
-                        <span className="block max-w-[200px] font-medium whitespace-normal break-words sm:max-w-[260px] sm:truncate">
+                        <span className="block max-w-[200px] truncate font-medium lg:max-w-[260px]">
                           {school.name}
                         </span>
                         <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                          <Building2 className="size-3" />
+                          <Building2 className="size-3 shrink-0" />
                           {locationOf(school.name).city}
                         </span>
                       </TableCell>
-                      <TableCell className="hidden text-right tabular-nums sm:table-cell">
+                      <TableCell className="hidden text-right tabular-nums md:table-cell">
                         {fmtInt(school.graduates)}
                       </TableCell>
-                      <TableCell className="hidden text-right tabular-nums md:table-cell">
+                      <TableCell className="hidden text-right tabular-nums lg:table-cell">
                         {fmtInt(school.residents)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">

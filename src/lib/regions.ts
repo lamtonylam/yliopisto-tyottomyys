@@ -18,6 +18,7 @@ const SCHOOL_CITY: Record<string, string> = {
   "Itä-Suomen yliopisto": "Joensuu/Kuopio",
   "Jyväskylän ammattikorkeakoulu": "Jyväskylä",
   "Jyväskylän yliopisto": "Jyväskylä",
+  "Kaakkois-Suomen Ammattikorkeak": "Kouvola/Mikkeli",
   "Kaakkois-Suomen Ammattikorkeak.": "Kouvola/Mikkeli",
   "Kajaanin ammattikorkeakoulu": "Kajaani",
   "Karelia-ammattikorkeakoulu": "Joensuu",
